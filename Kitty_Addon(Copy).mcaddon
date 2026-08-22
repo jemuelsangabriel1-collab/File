@@ -1,0 +1,67 @@
+import { world, system } from "@minecraft/server";
+
+const KITTY_ID = "kitty:kitty";
+
+system.runInterval(() => {
+    for (const dimension of [
+        world.getDimension("overworld"),
+        world.getDimension("nether"),
+        world.getDimension("the_end")
+    ]) {
+        const kitties = dimension.getEntities({
+            type: KITTY_ID
+        });
+
+        for (const kitty of kitties) {
+            const players = dimension.getPlayers();
+
+            if (players.length === 0) continue;
+
+            // Find nearest player
+            let nearest = null;
+            let nearestDistance = Infinity;
+
+            for (const player of players) {
+                const dx = player.location.x - kitty.location.x;
+                const dy = player.location.y - kitty.location.y;
+                const dz = player.location.z - kitty.location.z;
+
+                const distance = Math.sqrt(
+                    dx * dx + dy * dy + dz * dz
+                );
+
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nearest = player;
+                }
+            }
+
+            if (!nearest) continue;
+
+            // Kitty follows the player
+            if (nearestDistance > 4 && nearestDistance < 30) {
+                const dx = nearest.location.x - kitty.location.x;
+                const dy = nearest.location.y - kitty.location.y;
+                const dz = nearest.location.z - kitty.location.z;
+
+                const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+                if (length > 0) {
+                    kitty.applyImpulse({
+                        x: (dx / length) * 0.12,
+                        y: Math.max(0, dy / length) * 0.04,
+                        z: (dz / length) * 0.12
+                    });
+                }
+            }
+
+            // Give nearby owner/player regeneration
+            if (nearestDistance <= 5) {
+                nearest.addEffect("regeneration", 40, {
+                    amplifier: 0,
+                    showParticles: false
+                });
+            }
+        }
+    }
+}, 10);
